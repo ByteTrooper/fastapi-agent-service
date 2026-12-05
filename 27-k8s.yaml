@@ -1,0 +1,47 @@
+# Example manifests. Image name is a placeholder: build and push your own.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: agent-api}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: agent-api}}
+  template:
+    metadata: {labels: {app: agent-api}}
+    spec:
+      containers:
+        - name: api
+          image: YOUR_REGISTRY/fastapi-agent-service:latest
+          ports: [{containerPort: 8000}]
+          env:
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+          readinessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, initialDelaySeconds: 10, periodSeconds: 10}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: agent-api}
+spec:
+  selector: {app: agent-api}
+  ports: [{port: 80, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      containers:
+        - {name: redis, image: "redis:7-alpine", ports: [{containerPort: 6379}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis}
+spec:
+  selector: {app: redis}
+  ports: [{port: 6379}]
